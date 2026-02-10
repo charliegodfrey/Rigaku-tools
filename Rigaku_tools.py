@@ -1,23 +1,6 @@
 import numpy as np
 import math
-import pickle 
-from datetime import datetime
-import matplotlib.pyplot as plt
-import matplotlib
 import scipy.linalg
-
-
-
-def create_filename_timestamp():
-  """Creates a filename string with the current date and time.
-
-  Returns:
-    str: A filename string with the format 'YYYYMMDD_HHMMSS'.
-  """
-  now = datetime.now()
-  timestamp = now.strftime("%Y%m%d_%H%M%S")
-  filename = f"data_{timestamp}.pkl"  # You can customize the base filename and extension
-  return filename
 
 
 def calculate_lattice_param_std_dev(list_of_param_dicts):
