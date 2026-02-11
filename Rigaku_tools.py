@@ -98,11 +98,6 @@ def print_matrix_with_uncertainties(values_matrix, uncertainties_matrix, default
         print(row_str)
     print("]")
 
-
-def degrees_to_radians(degrees):
-    return degrees * np.pi / 180.0
-
-
 # -----------------------
 # Physics / crystallography helpers
 # -----------------------
@@ -181,15 +176,6 @@ def extract_lattice_params_from_UB(UB):
     return lattice_params
 
 
-def SmartLab_to_Busing_Levy_angles(angles_deg):
-    theta_deg, omega_deg, phi_deg, chi_deg = angles_deg
-    theta_rad = np.deg2rad(theta_deg)
-    omega_rad = np.deg2rad(omega_deg - theta_deg)
-    phi_rad = np.deg2rad(phi_deg)
-    chi_rad = np.deg2rad(chi_deg + 90)
-    return np.array([theta_rad, omega_rad, phi_rad, chi_rad])
-
-
 # -----------------------
 # Crystal class
 # -----------------------
@@ -223,6 +209,15 @@ class Crystal:
             'angles_deg_uncertainty': tuple(angles_deg_uncertainty)
         })
 
+    @staticmethod
+    def _smartlab_to_busing_levy_angles(angles_deg):
+        theta_deg, omega_deg, phi_deg, chi_deg = angles_deg
+        theta_rad = np.deg2rad(theta_deg)
+        omega_rad = np.deg2rad(omega_deg - theta_deg)
+        phi_rad = np.deg2rad(phi_deg)
+        chi_rad = np.deg2rad(chi_deg + 90)
+        return np.array([theta_rad, omega_rad, phi_rad, chi_rad])
+
     # ---- core algorithms ----
     def least_squares_minimisation_UB_matrix(self, reflection_list=None):
         refls = reflection_list if reflection_list is not None else self.reflection_list
@@ -234,7 +229,7 @@ class Crystal:
         for i, ref in enumerate(refls):
             hkl = np.array(ref['hkl']).T
             V[:, i] = hkl
-            theta_rad, omega_rad, phi_rad, chi_rad = SmartLab_to_Busing_Levy_angles(ref['angles_deg'])
+            theta_rad, omega_rad, phi_rad, chi_rad = self._smartlab_to_busing_levy_angles(ref['angles_deg'])
             q_nu = np.array([
                 np.cos(omega_rad)*np.cos(chi_rad)*np.cos(phi_rad) - np.sin(omega_rad)*np.sin(phi_rad),
                 np.cos(omega_rad)*np.cos(chi_rad)*np.sin(phi_rad) + np.sin(omega_rad)*np.cos(phi_rad),
@@ -250,7 +245,7 @@ class Crystal:
         B, rec_params = calculate_B(lattice_params)
         return B, rec_params
 
-    def monte_carlo_experiment(self, num_simulated_exp=500):
+    def monte_carlo_experiment(self, num_simulated_exp=500, verbose=True):
         if not self.reflection_list:
             raise ValueError("No reflections provided to monte_carlo_experiment.")
 
@@ -314,24 +309,25 @@ class Crystal:
         self.lattice_params = lattice_params_original
         self.lattice_params_std = lattice_params_std
 
-        # Print human-readable output (same style as original)
-        print('-' * 80)
-        print(f'Least-squares minimisation results for {self.sample_name}')
-        print('-' * 80)
-        print('UB matrix')
-        print_matrix_with_uncertainties(self.UB, self.UB_std)
-        print('Lattice vector matrix')
-        print_matrix_with_uncertainties(self.M, self.M_std)
-        print('Lattice parameters (Angstroms and radians)')
-        keys = ['a', 'b', 'c', 'alpha', 'beta', 'gamma']
-        for key in keys:
-            print(key + ': ', _format_value_uncertainty_pair(self.lattice_params[key], self.lattice_params_std[key], default_dp_for_zero_unc=3))
-        print('\nLattice parameters (Angstroms and degrees)')
-        for key in keys:
-            if key in ('alpha', 'beta', 'gamma'):
-                print(key + ': ', _format_value_uncertainty_pair(np.rad2deg(self.lattice_params[key]), np.rad2deg(self.lattice_params_std[key]), default_dp_for_zero_unc=3))
-            else:
+        if verbose == True:
+            # Print human-readable output
+            print('-' * 80)
+            print(f'Least-squares minimisation results for {self.sample_name}')
+            print('-' * 80)
+            print('UB matrix')
+            print_matrix_with_uncertainties(self.UB, self.UB_std)
+            print('Lattice vector matrix')
+            print_matrix_with_uncertainties(self.M, self.M_std)
+            print('Lattice parameters (Angstroms and radians)')
+            keys = ['a', 'b', 'c', 'alpha', 'beta', 'gamma']
+            for key in keys:
                 print(key + ': ', _format_value_uncertainty_pair(self.lattice_params[key], self.lattice_params_std[key], default_dp_for_zero_unc=3))
+            print('\nLattice parameters (Angstroms and degrees)')
+            for key in keys:
+                if key in ('alpha', 'beta', 'gamma'):
+                    print(key + ': ', _format_value_uncertainty_pair(np.rad2deg(self.lattice_params[key]), np.rad2deg(self.lattice_params_std[key]), default_dp_for_zero_unc=3))
+                else:
+                    print(key + ': ', _format_value_uncertainty_pair(self.lattice_params[key], self.lattice_params_std[key], default_dp_for_zero_unc=3))
 
         return {
             'UB': self.UB,
